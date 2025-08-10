@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pet Adoption Center</title>
+
+  <style>
+    :root{
+      --bg:#fffdf9;
+      --card:#ffffff;
+      --ink:#2e2a2a;
+      --muted:#6b6b6b;
+      --accent:#7cc4bc;   /* minty pastel */
+      --accent-2:#f6a6b2; /* rose pastel */
+      --accent-3:#ffd78a; /* peach pastel */
+      --ring: rgba(0,0,0,.06);
+      --shadow: 0 10px 30px rgba(26, 33, 39, .08);
+      --radius: 18px;
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--ink);
+      background: radial-gradient(1200px 600px at 10% -10%, #fdf6ff 0, transparent 60%),
+                  radial-gradient(1200px 600px at 110% 10%, #ecfff9 0, transparent 60%),
+                  var(--bg);
+      line-height:1.55;
+    }
+
+    header{
+      padding:28px 20px 10px;
+      text-align:center;
+    }
+    .brand{
+      display:inline-flex; align-items:center; gap:.6rem;
+      font-weight:800; letter-spacing:.3px;
+      font-size:clamp(22px, 2vw + 12px, 34px);
+    }
+    .brand .logo{
+      width:42px; height:42px; border-radius:50%;
+      background: conic-gradient(from 200deg, var(--accent), var(--accent-2), var(--accent-3));
+      display:grid; place-items:center; color:#fff; font-size:22px;
+      box-shadow: var(--shadow);
+    }
+    .tagline{color:var(--muted); margin:.3rem auto 1.2rem; max-width:60ch}
+
+    main{max-width:1100px; margin:0 auto; padding:0 18px 80px}
+
+    /* FILTERS (CSS-only radio hack) */
+    .filters{
+      position:sticky; top:0; z-index:10;
+      background:linear-gradient(#ffffffcc,#ffffffcc), var(--bg);
+      backdrop-filter: blur(6px);
+      padding:12px; margin:10px auto 18px;
+      border-radius: calc(var(--radius) + 6px);
+      box-shadow: var(--shadow);
+      display:flex; flex-wrap:wrap; align-items:center; gap:8px; justify-content:center;
+    }
+    .filters h2{margin:0 10px 0 0; font-size:16px; color:var(--muted)}
+    .filters input{ display:none; }
+    .filters label{
+      padding:10px 14px; border-radius:999px; cursor:pointer; user-select:none;
+      background:#f4f7f8; border:1px solid var(--ring); font-weight:600; font-size:14px;
+    }
+    /* active pill */
+    .filters input:checked + label{
+      background:var(--accent);
+      color:#fff; border-color:transparent; box-shadow: inset 0 -2px 0 rgba(0,0,0,.05);
+    }
+
+    /* PET GRID */
+    section{margin:28px 0}
+    section h3{font-size:clamp(22px, 1.2vw + 16px, 28px); margin:8px 6px 16px}
+    .pets{
+      display:grid; gap:16px;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    }
+    .card{
+      background:var(--card); border-radius:var(--radius);
+      box-shadow: var(--shadow); overflow:hidden; display:flex; flex-direction:column;
+      border:1px solid var(--ring);
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .card:hover{ transform: translateY(-3px); box-shadow:0 14px 34px rgba(30,30,60,.12)}
+    .media{
+      aspect-ratio: 4/3; width:100%; object-fit:cover;
+      background:#f3f5f7;
+    }
+    .card-body{ padding:14px 16px 16px; display:flex; flex-direction:column; gap:10px }
+    .name{ display:flex; align-items:center; justify-content:space-between; gap:10px }
+    .name strong{ font-size:18px }
+    .age{ color:var(--muted); font-size:13px }
+    .traits{ display:flex; flex-wrap:wrap; gap:8px; margin-top:2px }
+    .tag{
+      font-size:12px; padding:6px 10px; border-radius:999px; font-weight:600;
+      border:1px dashed var(--ring); background:#f7faf9;
+    }
+    .tag.playful{ background: #eafaf6 }
+    .tag.shy{ background:#fff3f5 }
+    .tag.gentle{ background:#fff8ea }
+    .tag.energetic{ background:#eef3ff }
+
+    .actions{ display:flex; align-items:center; justify-content:space-between; margin-top:4px }
+    .btn{
+      display:inline-flex; align-items:center; justify-content:center; gap:8px;
+      padding:10px 12px; border-radius:12px; text-decoration:none; font-weight:700; font-size:14px;
+      background:linear-gradient(180deg, #ffffff, #f1fbf9); border:1px solid var(--accent); color:#13413d;
+    }
+    .btn:hover{ filter:brightness(0.98) }
+
+    /* Fake "favorite" using checkbox */
+    .fav-wrap{ display:flex; align-items:center; gap:6px }
+    .fav-toggle{ display:none }
+    .heart{
+      width:34px; height:34px; border-radius:999px; display:grid; place-items:center;
+      border:1px solid var(--ring); cursor:pointer; background:#fff;
+      font-size:18px; transition: transform .15s ease;
+    }
+    .heart::before{ content:"♡" }
+    .fav-toggle:checked + .heart{
+      background:var(--accent-2); color:#fff; border-color:transparent; transform:scale(1.02)
+    }
+    .fav-toggle:checked + .heart::before{ content:"♥" }
+
+    /* FILTER LOGIC (no JS) */
+    /* Hide all cards by default so each radio state decides what shows */
+    .pets .card{ display:none }
+    /* ALL */
+    #filter-all:checked ~ section .pets .card{ display:flex }
+    /* DOGS only */
+    #filter-dogs:checked ~ section .pets .card{ display:none }
+    #filter-dogs:checked ~ section .pets .card[data-type="dog"]{ display:flex }
+    /* CATS only */
+    #filter-cats:checked ~ section .pets .card{ display:none }
+    #filter-cats:checked ~ section .pets .card[data-type="cat"]{ display:flex }
+
+    /* ADOPTION PROCESS */
+    .steps{ display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(230px,1fr)) }
+    .step{
+      padding:16px; border-radius:var(--radius); background:#fff; border:1px solid var(--ring);
+      box-shadow: var(--shadow);
+    }
+    .step b{
+      display:inline-flex; align-items:center; justify-content:center;
+      width:28px; height:28px; border-radius:50%; background:var(--accent); color:#fff; margin-right:8px;
+      font-size:14px;
+    }
+
+    /* SUCCESS STORIES */
+    .stories{ display:grid; gap:16px; grid-template-columns: repeat(auto-fit, minmax(280px,1fr)) }
+    .story{
+      position:relative; overflow:hidden; border-radius:var(--radius);
+      border:1px solid var(--ring); background:#fff; box-shadow:var(--shadow)
+    }
+    .story img{ width:100%; aspect-ratio: 16/9; object-fit:cover; display:block }
+    .story .row{ display:grid; grid-template-columns:1fr 1fr }
+    .badge{
+      position:absolute; top:10px; left:10px; background:var(--accent-2); color:#fff;
+      padding:6px 10px; border-radius:999px; font-weight:700; font-size:12px; box-shadow: var(--shadow);
+    }
+    .label{
+      position:absolute; bottom:10px; right:10px; background:#0009; color:#fff;
+      padding:6px 10px; border-radius:10px; font-size:12px
+    }
+
+    /* VOLUNTEER FORM */
+    form{
+      background:#fff; border:1px solid var(--ring); border-radius:var(--radius);
+      padding:18px; box-shadow:var(--shadow); display:grid; gap:12px;
+    }
+    .row{ display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(240px,1fr)) }
+    label{ font-weight:600; font-size:14px }
+    input[type="text"], input[type="email"], textarea, select{
+      width:100%; padding:10px 12px; border-radius:12px; border:1px solid #dfe6ea; background:#fafcfd;
+      outline:none;
+    }
+    textarea{ min-height:110px; resize:vertical }
+    .checks{ display:flex; flex-wrap:wrap; gap:12px }
+    .chip{
+      display:inline-flex; align-items:center; gap:8px; padding:10px 12px; border-radius:999px;
+      background:#f6f9fa; border:1px solid var(--ring); cursor:pointer; user-select:none;
+    }
+    .submit{
+      justify-self:start; background:var(--accent); color:#083430; border-color:transparent; color:#fff
+    }
+
+    footer{ text-align:center; color:var(--muted); font-size:13px; margin-top:26px }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <span class="logo">🐾</span>
+      Paws & Homes — Pet Adoption Center
+    </div>
+    <p class="tagline">A warm, friendly place to meet your new best friend. Filter by species, peek at success stories, and volunteer to spread the love.</p>
+  </header>
+
+  <main>
+
+    <!-- FILTERS (radio buttons + labels; inputs are referenced by CSS) -->
+    <div class="filters">
+      <h2>Filter:</h2>
+
+      <input type="radio" id="filter-all"   name="species" checked>
+      <label for="filter-all">All</label>
+
+      <input type="radio" id="filter-dogs"  name="species">
+      <label for="filter-dogs">Dogs</label>
+
+      <input type="radio" id="filter-cats"  name="species">
+      <label for="filter-cats">Cats</label>
+    </div>
+
+    <!-- AVAILABLE PETS -->
+    <section aria-labelledby="pets-title">
+      <h3 id="pets-title">Available Pets</h3>
+
+      <div class="pets">
+        <!-- DOGS -->
+        <article class="card" data-type="dog" aria-label="Luna the dog">
+          <img class="media" src="https://images.unsplash.com/photo-1552053831-71594a27632d?q=80&w=1200&auto=format&fit=crop" alt="Smiling mixed-breed dog with floppy ears" />
+          <div class="card-body">
+            <div class="name">
+              <strong>Luna</strong>
+              <span class="age">2 yrs • Dog</span>
+            </div>
+            <div class="traits">
+              <span class="tag playful">Playful</span>
+              <span class="tag gentle">Gentle</span>
+              <span class="tag">House-trained</span>
+            </div>
+            <div class="actions">
+              <a class="btn" href="#">Adopt</a>
+              <span class="fav-wrap">
+                <input class="fav-toggle" type="checkbox" id="fav-luna">
+                <label class="heart" for="fav-luna" title="Favorite"></label>
+              </span>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" data-type="dog" aria-label="Rocky the dog">
+          <img class="media" src="https://images.unsplash.com/photo-1543466835-00a7907e9de1?q=80&w=1200&auto=format&fit=crop" alt="Brown dog looking up with bright eyes" />
+          <div class="card-body">
+            <div class="name">
+              <strong>Rocky</strong>
+              <span class="age">4 yrs • Dog</span>
+            </div>
+            <div class="traits">
+              <span class="tag energetic">Energetic</span>
+              <span class="tag">Loves fetch</span>
+            </div>
+            <div class="actions">
+              <a class="btn" href="#">Adopt</a>
+              <span class="fav-wrap">
+                <input class="fav-toggle" type="checkbox" id="fav-rocky">
+                <label class="heart" for="fav-rocky" title="Favorite"></label>
+              </span>
+            </div>
+          </div>
+        </article>
+
+        <!-- CATS -->
+        <article class="card" data-type="cat" aria-label="Miso the cat">
+          <img class="media" src="https://images.unsplash.com/photo-1518791841217-8f162f1e1131?q=80&w=1200&auto=format&fit=crop" alt="Calico cat lounging on a sofa" />
+          <div class="card-body">
+            <div class="name">
+              <strong>Miso</strong>
+              <span class="age">1 yr • Cat</span>
+            </div>
+            <div class="traits">
+              <span class="tag shy">Shy</span>
+              <span class="tag gentle">Soft-spoken</span>
+            </div>
+            <div class="actions">
+              <a class="btn" href="#">Adopt</a>
+              <span class="fav-wrap">
+                <input class="fav-toggle" type="checkbox" id="fav-miso">
+                <label class="heart" for="fav-miso" title="Favorite"></label>
+              </span>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" data-type="cat" aria-label="Pepper the cat">
+          <img class="media" src="https://images.unsplash.com/photo-1504208434309-cb69f4fe52b0?q=80&w=1200&auto=format&fit=crop" alt="Grey tabby cat sitting near a window" />
+          <div class="card-body">
+            <div class="name">
+              <strong>Pepper</strong>
+              <span class="age">3 yrs • Cat</span>
+            </div>
+            <div class="traits">
+              <span class="tag playful">Curious</span>
+              <span class="tag">Lap-cat</span>
+            </div>
+            <div class="actions">
+              <a class="btn" href="#">Adopt</a>
+              <span class="fav-wrap">
+                <input class="fav-toggle" type="checkbox" id="fav-pepper">
+                <label class="heart" for="fav-pepper" title="Favorite"></label>
+              </span>
+            </div>
+          </div>
+        </article>
+
+        <!-- EXTRA MIX -->
+        <article class="card" data-type="dog" aria-label="Bento the dog">
+          <img class="media" src="https://images.unsplash.com/photo-1587300003388-59208cc962cb?q=80&w=1200&auto=format&fit=crop" alt="Light-brown pup outside on grass" />
+          <div class="card-body">
+            <div class="name">
+              <strong>Bento</strong>
+              <span class="age">10 mo • Dog</span>
+            </div>
+            <div class="traits">
+              <span class="tag energetic">High-energy</span>
+              <span class="tag">Good with kids</span>
+            </div>
+            <div class="actions">
+              <a class="btn" href="#">Adopt</a>
+              <span class="fav-wrap">
+                <input class="fav-toggle" type="checkbox" id="fav-bento">
+                <label class="heart" for="fav-bento" title="Favorite"></label>
+              </span>
+            </div>
+          </div>
+        </article>
+
+        <article class="card" data-type="cat" aria-label="Cookie the cat">
+          <img class="media" src="https://images.unsplash.com/photo-1494253109108-2e30c049369b?q=80&w=1200&auto=format&fit=crop" alt="Orange cat with green eyes" />
+          <div class="card-body">
+            <div class="name">
+              <strong>Cookie</strong>
+              <span class="age">5 yrs • Cat</span>
+            </div>
+            <div class="traits">
+              <span class="tag gentle">Calm</span>
+              <span class="tag">Indoor-only</span>
+            </div>
+            <div class="actions">
+              <a class="btn" href="#">Adopt</a>
+              <span class="fav-wrap">
+                <input class="fav-toggle" type="checkbox" id="fav-cookie">
+                <label class="heart" for="fav-cookie" title="Favorite"></label>
+              </span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ADOPTION PROCESS -->
+    <section aria-labelledby="process-title">
+      <h3 id="process-title">Adoption Process — Step by Step</h3>
+      <div class="steps">
+        <div class="step"><p><b>1</b> Meet &amp; Greet — Visit the center or join a virtual meet to see if it’s a match.</p></div>
+        <div class="step"><p><b>2</b> Application — Fill a short form with home details and preferences.</p></div>
+        <div class="step"><p><b>3</b> Home Check — Quick verification to ensure a safe, loving space.</p></div>
+        <div class="step"><p><b>4</b> Finalize — Adoption agreement, small fee, and you take your buddy home!</p></div>
+      </div>
+    </section>
+
+    <!-- SUCCESS STORIES -->
+    <section aria-labelledby="stories-title">
+      <h3 id="stories-title">Success Stories — Before &amp; After</h3>
+      <div class="stories">
+        <figure class="story">
+          <span class="badge">Adopted</span>
+          <div class="row">
+            <img src="https://images.unsplash.com/photo-1504593811423-6dd665756598?q=80&w=1200&auto=format&fit=crop" alt="Before: shy dog in a kennel" />
+            <img src="https://images.unsplash.com/photo-1537151625747-768eb6cf92b6?q=80&w=1200&auto=format&fit=crop" alt="After: same dog cuddling on a couch" />
+          </div>
+          <figcaption class="label">Bella • 3 months later</figcaption>
+        </figure>
+
+        <figure class="story">
+          <span class="badge">Adopted</span>
+          <div class="row">
+            <img src="https://images.unsplash.com/photo-1543852786-1cf6624b9987?q=80&w=1200&auto=format&fit=crop" alt="Before: timid tabby in shelter" />
+            <img src="https://images.unsplash.com/photo-1518020382113-a7e8fc38eac9?q=80&w=1200&auto=format&fit=crop" alt="After: relaxed tabby on a bed" />
+          </div>
+          <figcaption class="label">Mochi • thriving at home</figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <!-- VOLUNTEER FORM (checkboxes) -->
+    <section aria-labelledby="volunteer-title">
+      <h3 id="volunteer-title">Volunteer Form</h3>
+      <form action="#" method="post">
+        <div class="row">
+          <p>
+            <label for="name">Full Name</label><br>
+            <input type="text" id="name" name="name" placeholder="Your name">
+          </p>
+          <p>
+            <label for="email">Email</label><br>
+            <input type="email" id="email" name="email" placeholder="name@example.com">
+          </p>
+        </div>
+
+        <p><label>Preferred Roles (choose any):</label></p>
+        <div class="checks" role="group" aria-label="Preferred roles">
+          <label class="chip"><input type="checkbox" name="roles" value="walking"> Dog walking</label>
+          <label class="chip"><input type="checkbox" name="roles" value="fostering"> Fostering</label>
+          <label class="chip"><input type="checkbox" name="roles" value="events"> Adoption events</label>
+          <label class="chip"><input type="checkbox" name="roles" value="media"> Social media</label>
+        </div>
+
+        <p><label>Available Days:</label></p>
+        <div class="checks" role="group" aria-label="Available days">
+          <label class="chip"><input type="checkbox" name="days" value="sat"> Sat</label>
+          <label class="chip"><input type="checkbox" name="days" value="sun"> Sun</label>
+          <label class="chip"><input type="checkbox" name="days" value="weekday"> Weekdays</label>
+          <label class="chip"><input type="checkbox" name="days" value="remote"> Remote help</label>
+        </div>
+
+        <div class="row">
+          <p>
+            <label for="notes">Anything we should know?</label><br>
+            <textarea id="notes" name="notes" placeholder="Allergies, experience, etc."></textarea>
+          </p>
+          <p>
+            <label for="hear">How did you hear about us?</label><br>
+            <select id="hear" name="hear">
+              <option>Instagram</option>
+              <option>Friend / Family</option>
+              <option>Event</option>
+              <option>Other</option>
+            </select>
+          </p>
+        </div>
+
+        <label class="chip">
+          <input type="checkbox" required> I agree to the volunteer guidelines
+        </label>
+
+        <button class="btn submit" type="submit">Submit Application</button>
+      </form>
+    </section>
+
+    <footer>© 2025 Paws & Homes • Made with HTML & CSS (filters use the checkbox/radio hack).</footer>
+  </main>
+</body>
+</html>
